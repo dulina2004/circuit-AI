@@ -37,7 +37,7 @@ async function openCodePanel(page: Page): Promise<void> {
   await page.waitForTimeout(1200);
 }
 
-export async function simulate(opts: SimulateOptions): Promise<{ samples: Sample[]; serial: string | null; warnings: string[] }> {
+export async function simulate(opts: SimulateOptions, signal?: AbortSignal): Promise<{ samples: Sample[]; serial: string | null; warnings: string[] }> {
   const page = await editorPage();
   const warnings: string[] = [];
   await stopSimulationIfRunning(page);
@@ -45,8 +45,12 @@ export async function simulate(opts: SimulateOptions): Promise<{ samples: Sample
   if (wantSerial) await openCodePanel(page);
   await zoomToFit(page);
 
+  signal?.throwIfAborted();
   await page.getByText("Start Simulation").first().click();
-  await page.getByText("Stop Simulation").first().waitFor({ timeout: 60_000 });
+  await page.getByText("Stop Simulation").first().waitFor({ timeout: 60_000 }).catch(async () => {
+    const diagnostic = await page.locator('[role="alert"], .js-code_panel__errors').allTextContents().catch(() => []);
+    throw new Error(diagnostic.map(x => x.trim()).filter(Boolean).join(" ").slice(0, 800) || "Tinkercad did not start the simulation. Open the Code panel to check compiler diagnostics.");
+  });
   await page.waitForTimeout(500);
 
   if (opts.waitForSerial) {
@@ -80,6 +84,7 @@ export async function simulate(opts: SimulateOptions): Promise<{ samples: Sample
   for (const ev of events) {
     const wait = t0 + ev.t - Date.now();
     if (wait > 0) await page.waitForTimeout(wait);
+    signal?.throwIfAborted();
     if (ev.kind === "down") {
       const b = boxes[ev.ref];
       if (b) { await page.mouse.move(b.x, b.y); await page.mouse.down(); }

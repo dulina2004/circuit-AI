@@ -1,5 +1,18 @@
 node_modules/
 dist/
+dist-tests/
+.env
+.env.*
+!.env.example
+data/
+generated/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+coverage/
+playwright-report/
+test-results/
 .DS_Store
 *.log
 # browser profile, if you point TINKERCAD_PROFILE_DIR inside the repo

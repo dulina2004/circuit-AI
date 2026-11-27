@@ -85,7 +85,7 @@ export function registerTools(server: McpServer): void {
     description: "Changes a setting on a part that is already in the circuit, e.g. a potentiometer position (0-1) or the distance an ultrasonic sensor sees. Use it between simulation runs to test different inputs.",
     inputSchema: {
       ref: z.string().min(1),
-      props: z.record(z.union([z.string(), z.number()])).describe('friendly settings, e.g. {"position": 0.8} or {"distance_cm": 40}'),
+      props: z.record(z.string(), z.union([z.string(), z.number()])).describe('friendly settings, e.g. {"position": 0.8} or {"distance_cm": 40}'),
     },
   }, ({ ref, props }) => run(async () => {
     const circuit = await readCircuit();

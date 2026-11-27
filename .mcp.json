@@ -1,8 +1,9 @@
 {
   "mcpServers": {
-    "tinkercad-circuits": {
-      "command": "npx",
-      "args": ["-y", "tinkercad-circuits-mcp"]
+    "circuitai": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["./dist/app/mcp.js"]
     }
   }
 }

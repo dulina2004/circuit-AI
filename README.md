@@ -1,181 +1,119 @@
-# tinkercad-circuits-mcp
+# CircuitAI
 
-An MCP server that builds Arduino circuits in [Tinkercad Circuits](https://www.tinkercad.com/circuits) and runs them in the simulator. You describe the circuit (which part goes in which breadboard hole, the wires, the sketch) and it appears in your Tinkercad account, wired on a breadboard, with the code saved. It can then start the simulation, press buttons, type into the Serial Monitor and tell you what the LEDs, servos and serial output did.
+Build editable Arduino circuits in Autodesk Tinkercad® from a plain-language prompt. CircuitAI runs locally and uses Gemini to generate and check the wiring and sketch before building the circuit in your signed-in Chrome session.
 
-It works with Claude Code, Claude Desktop, Cursor, Codex and any other client that speaks the [Model Context Protocol](https://modelcontextprotocol.io).
+[Quick start](#quick-start) · [Example prompts](#example-prompts) · [Codex and Claude Code](#codex-and-claude-code) · [Troubleshooting](#troubleshooting) · [Credits and licensing](#credits-and-licensing)
 
-![The server builds a traffic light on an empty breadboard, then runs it in the Tinkercad simulator: green, yellow, red](https://raw.githubusercontent.com/netchuu/tinkercad-circuits-mcp/main/docs/images/demo.gif)
+## Quick start
 
-*`examples/traffic-light.json`, built and simulated by the server. The LEDs are read back from the simulator to check the order.*
+**You’ll need** Node.js 24 LTS, npm, Google Chrome, a Tinkercad account, and a Gemini API key. [Get a Gemini API key in Google AI Studio](https://aistudio.google.com/apikey)
 
-I wrote it to get through a course with 70-odd Arduino lab tasks that all had to be handed in as Tinkercad designs. Building them by hand took forever.
+1. Clone or download the repository, then install dependencies from its root.
 
-If you found [sethski/tinkercad-mcp-server](https://github.com/sethski/tinkercad-mcp-server) first: that one works by clicking and dragging in the editor. When I tried it in November 2026 it could not create a circuit or find the breadboard in the parts panel, and it had no way of knowing which hole a leg ended up in. This server changes the editor's circuit model directly, so parts land in the holes you name, and it reads the result back and checks it in the simulator.
+   ```sh
+   npm ci
+   ```
 
-> Not affiliated with Autodesk. Tinkercad has no public API for Circuits; this uses the editor's internals, which can change without notice. See [How it works](docs/how-it-works.md).
+2. Copy `.env.example` to `.env`. In PowerShell, run `Copy-Item .env.example .env`. In Bash or Zsh, run `cp .env.example .env`. Set your own key in `.env`.
 
-## What it can do
+   ```dotenv
+   GEMINI_API_KEY=your_google_ai_studio_key
+   ```
 
-- Create or open a design and build a whole circuit in one call: Arduino Uno, small breadboard, parts in the holes you name, colour-coded jumper wires routed around the board.
-- Write the Arduino sketch into the design.
-- Read a design back: every part, the hole under each pin, its settings, every wire, the code.
-- Run the simulator and sample LED brightness, servo angles and the Serial Monitor at the times you choose, while pressing buttons or sending serial input.
-- Change a setting between runs, like a potentiometer position or the distance an ultrasonic sensor sees, to test different inputs.
+   Leave `GEMINI_MODEL` blank for automatic model selection. You can choose a model later in **Settings**.
 
-About 20 parts are supported: LEDs, resistors, buttons, potentiometers, servos, a piezo, the HC-SR04, TMP36, DC motors (with and without encoder), the L293D, an IR receiver, an RGB LED and a few more. The full list is in [docs/parts.md](docs/parts.md).
+3. Build and start CircuitAI.
 
-## Setup
+   ```sh
+   npm run build
+   npm start
+   ```
 
-You need Node.js 20 or newer and Google Chrome.
+4. Open **[http://127.0.0.1:3000](http://127.0.0.1:3000)**. Go to **Settings → Open Chrome to sign in** and complete the Tinkercad sign-in.
+5. Select **New Circuit**, enter a prompt, and click **Generate circuit**. Keep **Auto-repair** enabled on your first run.
 
-### Claude Code
+## Example prompts
 
-Install it as a plugin. That adds the MCP server and the skill in one go:
+Start with a single LED:
 
-```
-/plugin install tinkercad-circuits --marketplace netchuu/tinkercad-circuits-mcp
-```
+> Build an Arduino Uno circuit with an external green LED. Connect D13 through a 220 Ω resistor to the anode and connect the cathode to GND. Keep it on for one second and off for one second, repeatedly. Run a simulation and check that the LED changes state.
 
-From a shell: `claude plugin marketplace add netchuu/tinkercad-circuits-mcp` and then `claude plugin install tinkercad-circuits@tinkercad-circuits-mcp`.
+Try a circuit with an analog input:
 
-If you only want the server: `claude mcp add tinkercad-circuits -- npx -y tinkercad-circuits-mcp`.
+> Build an Arduino Uno street light with a photoresistor, a 10 kΩ resistor, and a yellow LED. Connect the photoresistor between 5 V and the divider midpoint, and the 10 kΩ resistor between that midpoint and GND. Connect A0 only to the midpoint. Connect D9 through a 220 Ω resistor to the LED anode and wire the cathode to GND. Turn the LED on below an A0 reading of 400 and off above 500. Print the ADC reading and LED state every 250 ms.
 
-### Codex
+For more examples, see the [prompt template and circuit recipes](docs/prompts.md) or browse the [supported component catalog](docs/parts.md).
 
-In `~/.codex/config.toml`:
+## Results and project history
 
-```toml
-[mcp_servers.tinkercad-circuits]
-command = "npx"
-args = ["-y", "tinkercad-circuits-mcp"]
-```
+- **Open in Tinkercad** opens the editable project in your account. Use Tinkercad’s own sharing controls to invite others or change visibility.
+- **Arduino Code** and **JSON** show the generated files and let you download them.
+- **Simulation** shows observed behavior, when available. CircuitAI reports save verification separately from simulation results.
+- **Project History** keeps previous prompts, editor links, validation issues, and job logs. If a job fails after creating a design, its editor URL can still be available. A retry starts a new project.
 
-and the skill:
+History is stored in `data/circuitai.sqlite` by default. Generated specifications and screenshots go in `generated/`.
 
-```bash
-mkdir -p ~/.codex/skills/tinkercad-circuits
-curl -fsSL https://raw.githubusercontent.com/netchuu/tinkercad-circuits-mcp/main/skills/tinkercad-circuits/SKILL.md -o ~/.codex/skills/tinkercad-circuits/SKILL.md
-```
+## Codex and Claude Code
 
-### Claude Desktop, Cursor and other clients
+Keep the web app running. The local MCP bridge lets both clients submit jobs to the same queue and read their results.
 
-Add this to the client's MCP config: `claude_desktop_config.json` for Claude Desktop, `~/.cursor/mcp.json` for Cursor.
+- **Codex:** Register the compiled bridge from your checkout with `codex mcp add circuitai -- node <absolute-path-to-dist/app/mcp.js>`. The setup guide has copyable PowerShell and Bash commands.
+- **Claude Code:** Run `claude` from the repository root after building. Approve the included `circuitai` project server if prompted and verify the connection with `/mcp`.
 
-```json
-{
-  "mcpServers": {
-    "tinkercad-circuits": {
-      "command": "npx",
-      "args": ["-y", "tinkercad-circuits-mcp"]
-    }
-  }
-}
-```
+See the [MCP setup guide](docs/circuitai-mcp.md) for exact commands, custom ports, and a sample request. The [upstream MCP guide](docs/mcp.md) covers direct editor tools.
 
-### Sign in to Tinkercad
+## Configuration
 
-Once, whichever client you use:
+See [.env.example](.env.example) for the full template.
 
-```bash
-npx -y tinkercad-circuits-mcp login
-```
-
-This opens Chrome on the Tinkercad page. Sign in the way you normally do; it is an ordinary Chrome window. It closes once you reach your dashboard. The session lives in `~/.tinkercad-circuits-mcp/profile`; your password never passes through this project.
-
-Restart your client afterwards so it picks up the server.
-
-### Let your agent set it up
-
-You can hand the setup to Claude Code or Codex:
-
-> Set up the Tinkercad Circuits MCP server from https://github.com/netchuu/tinkercad-circuits-mcp, following its README.
-
-The agent can do everything except signing in. It should run `npx -y tinkercad-circuits-mcp login` and ask you to sign in in the Chrome window that opens; then, after a restart, `tinkercad_status` should report `signedIn: true`.
-
-### From source
-
-```bash
-git clone https://github.com/netchuu/tinkercad-circuits-mcp.git
-cd tinkercad-circuits-mcp
-npm install
-npm run build
-npm run login
-```
-
-and use `node /full/path/to/tinkercad-circuits-mcp/dist/index.js` as the command in the configs above.
-
-## Using it
-
-Ask for a circuit in plain words:
-
-> Build a traffic light in Tinkercad: red, yellow and green LEDs on pins 10, 9 and 8, green for 5 s, yellow 2 s, red 5 s. Then run it and check the order.
-
-Claude turns that into a spec for `tinkercad_build_circuit`. A smaller one, a single blinking LED, looks like this:
-
-```json
-{
-  "title": "Blink an LED on a breadboard",
-  "parts": [
-    { "ref": "r1", "type": "resistor", "at": "5g", "pin": "1", "angle": 90, "props": { "ohms": 220 } },
-    { "ref": "led1", "type": "led", "at": "9i", "pin": "anode", "angle": 180 }
-  ],
-  "wires": [["uno.GND1", "T-1"], ["uno.D13", "5i"], ["10h", "T-10"]],
-  "code": "void setup() { pinMode(13, OUTPUT); }\nvoid loop() { digitalWrite(13, HIGH); delay(1000); digitalWrite(13, LOW); delay(1000); }"
-}
-```
-
-The resistor spans columns 5 to 9 in row g, the LED's anode shares column 9 and its cathode goes to the ground rail. The format is explained in [docs/circuit-spec.md](docs/circuit-spec.md), and there are more complete circuits in [examples/](examples).
-
-To check the circuit, Claude calls `tinkercad_simulate`:
-
-```json
-{ "samples_ms": [500, 1500, 2500], "leds": ["led1"] }
-```
-
-and gets back, for each sample, whether `led1` was on and the simulator clock at that moment.
-
-## Tools
-
-| Tool | What it does |
+| Setting | Default or behavior |
 | --- | --- |
-| `tinkercad_status` | Checks that the Chrome profile is signed in to Tinkercad. |
-| `tinkercad_list_parts` | Parts, pin names and settings. |
-| `tinkercad_open_circuit` | Opens a design by link or id, or creates a new one. |
-| `tinkercad_build_circuit` | Replaces the open circuit with the one in the spec and saves the code. |
-| `tinkercad_get_circuit` | Reads the saved circuit back. |
-| `tinkercad_set_code` | Replaces the sketch. |
-| `tinkercad_set_part` | Changes a part setting (knob position, sensor distance). |
-| `tinkercad_simulate` | Runs the simulator with button presses and serial input; returns LED, servo and serial readings. |
-| `tinkercad_screenshot` | Returns a picture of the editor. |
+| `GEMINI_API_KEY` | Required. Kept in the local server environment. |
+| `GEMINI_MODEL` | Automatic when blank. A model saved in Settings takes precedence. |
+| `GEMINI_FALLBACK_MODELS` | Optional list of up to two comma-separated Gemini model IDs. |
+| `GEMINI_TEMPERATURE` | Uses the model default when blank. |
+| `HOST` and `PORT` | Loopback address and port, defaulting to `127.0.0.1:3000`. |
+| `MAX_GENERATION_ATTEMPTS` and `MAX_BUILD_ATTEMPTS` | Default to three generation attempts and two editor builds. |
+| `SIMULATION_ENABLED` | Enables the simulator option. |
+| `DATA_DIR` and `GENERATED_DIR` | Local storage paths for history and generated artifacts. |
 
-## Limits
+Automatic mode discovers Gemini text models and tries a shortlist. Your API project needs access and available quota. [Gemini model catalog](https://aistudio.google.com/docs/models)
 
-- One small breadboard per circuit, Arduino Uno only.
-- Tinkercad has no KY-023 joystick, LM35, HC-05 Bluetooth module, L298N or IR line sensor. The skill lists the usual stand-ins (two potentiometers, TMP36, the Serial Monitor, L293D, pushbuttons).
-- The simulator runs slower than real time, and LED readings come from a screenshot, so leave some margin in your timings. Hold buttons for at least 0.6 s.
-- Only one process can use the Chrome profile at a time.
-- If Tinkercad changes its editor internals, building will fail until the code is updated. `npm run smoke` tells you quickly whether it still works.
+## Troubleshooting
 
-## Documentation
+| Symptom | What to check |
+| --- | --- |
+| Gemini is unconfigured or rejected the key | Confirm `GEMINI_API_KEY` is in `.env`, then restart the app. Clear the model field in Settings to enable automatic selection. |
+| Gemini returned HTTP 429 or 503 | Check quota for 429. Retry later for 503 or try another Gemini model. |
+| Chrome profile is locked | Close other CircuitAI or direct MCP processes using the same profile. |
+| A job failed validation | Open **Project History → Overview** to see the specific issue. A prompt that names the pins, resistor values, and expected behavior gives Gemini more to work with. |
+| The editor timed out while saving | Check the job’s editor link, if present, before retrying to avoid creating a duplicate project. |
 
-- [Circuit spec](docs/circuit-spec.md): holes, rails, parts, wires, settings
-- [Simulation](docs/simulation.md): timelines, reading LEDs, servos and serial, testing a task
-- [How it works](docs/how-it-works.md): the Tinkercad internals this relies on
-- [Parts](docs/parts.md): every supported part with its pins
-- [Troubleshooting](docs/troubleshooting.md)
+See the [troubleshooting guide](docs/troubleshooting.md) for more details.
 
 ## Development
 
-```bash
-npm test          # unit tests for the spec and catalog, no browser needed
-npm run smoke     # builds and simulates two circuits in your Tinkercad account
-npm run parts-doc # regenerates docs/parts.md
+```sh
+npm run dev
+npm run lint
+npm test
+npm run build
 ```
 
-The smoke test creates a design called "tinkercad-circuits-mcp smoke test". Pass its link to reuse it: `npm run smoke -- https://www.tinkercad.com/things/<id>`.
+Run `npm run test:frontend` after a build for the mocked headless Chrome test. `npm run smoke:app -- --live` requires a running app, Gemini credentials, and a signed-in Tinkercad profile. It creates a cloud design.
 
-Issues and pull requests are welcome, especially new parts. Adding one is mostly finding its device id (the `data-did` attribute on the tile in Tinkercad's parts panel) and its pin names; [How it works](docs/how-it-works.md#adding-a-part) has the details.
+**How it works:** The React dashboard and local MCP bridge submit jobs to an Express API. One worker manages Gemini generation, local validation, and Playwright editor actions. SQLite stores job state and history. See [implementation notes](IMPLEMENTATION.md) and the [circuit specification](docs/circuit-spec.md).
 
-## License
+**Local use:** CircuitAI listens on loopback and sends prompts and repair context to Gemini. Keep `.env`, the Chrome profile, SQLite history, and generated files private. The automation relies on Tinkercad editor internals, which may change. Circuit validation and simulation are intended for virtual prototyping and have limited coverage.
 
-MIT
+## Credits and licensing
+
+**Azamat Medenov** created the original MCP server and Tinkercad browser automation that CircuitAI builds on. [Original GitHub repository](https://github.com/netchuu/tinkercad-circuits-mcp)
+
+**dulina2004** maintains this modified and enhanced fork. The fork adds the CircuitAI dashboard, Gemini-powered circuit generation and validation, persistent job history, and an MCP bridge that lets Codex and Claude Code use the app’s job queue.
+
+CircuitAI is distributed under the [MIT License](LICENSE). Keep the copyright and permission notices with copies or substantial portions of the software. [Upstream license](https://github.com/netchuu/tinkercad-circuits-mcp/blob/main/LICENSE)
+
+Third-party packages retain their own licenses. The frontend build includes [third-party notices](frontend/public/third-party-notices.txt) for its bundled code and icons.
+
+Tinkercad® is a registered trademark of Autodesk, Inc. Autodesk’s terms and trademark guidelines apply separately to the service and branding. [Tinkercad Terms of Service](https://www.autodesk.com/company/legal-notices-trademarks/terms-of-service-autodesk360-web-services/terms-of-service-for-tinkercad) · [Autodesk trademark guidelines](https://www.autodesk.com/company/legal-notices-trademarks/trademarks/guidelines-for-use)

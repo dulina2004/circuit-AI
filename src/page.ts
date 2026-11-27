@@ -10,6 +10,7 @@ declare const circuit_editor: any;
 declare const Circuits: any;
 
 export interface BuildArgs {
+  expected?: string;
   arduino: boolean;
   parts: { ref: string; did: number; at?: string; pin?: string; angle?: number; free?: { x: number; y: number }; props: [string, string | number, string | undefined][] }[];
   wires: { from: string; to: string; color?: string }[];
@@ -21,6 +22,7 @@ export interface BuildResult {
 }
 
 export function pageBuild(args: BuildArgs): BuildResult {
+  if (args.expected && (!/^https:\/\/(?:www\.)?tinkercad\.com\/things\/[A-Za-z0-9]+(?:-[^/?#]+)?\/editel(?:[?#]|$)/.test(location.href) || location.pathname.match(/^\/things\/([A-Za-z0-9]+)/)?.[1] !== new URL(args.expected).pathname.match(/^\/things\/([A-Za-z0-9]+)/)?.[1])) throw new Error("Active editor changed");
   const BBX = 870, BBY = 0;              // breadboard origin in editor units (10 units = one hole)
   const UNO_X = 544.785, UNO_Y = -43.818; // where Tinkercad drops the Uno in a new circuit
   const ROW_Y: Record<string, number> = { j: -55, i: -45, h: -35, g: -25, f: -15, e: 15, d: 25, c: 35, b: 45, a: 55 };
@@ -70,7 +72,7 @@ export function pageBuild(args: BuildArgs): BuildResult {
       return w;
     };
 
-    const byRef: Record<string, { dev: any; pins: Record<string, any> }> = {};
+    const byRef: Record<string, { dev: any; pins: Record<string, any> }> = Object.create(null);
     for (const p of args.parts) {
       const dev = d.createDeviceInstance(p.did);
       try { dev.setName(p.ref); } catch (e) { out.errors.push(`${p.ref}: could not set the part name (${e})`); }
@@ -187,7 +189,8 @@ export function pageBuild(args: BuildArgs): BuildResult {
  * Removes every wire and every part except the Arduino. Runs as its own recorded
  * edit so the old part names are released before the new parts claim them.
  */
-export function pageClear(): number {
+export function pageClear(expected?: string): number {
+  if (expected && (!/^https:\/\/(?:www\.)?tinkercad\.com\/things\/[A-Za-z0-9]+(?:-[^/?#]+)?\/editel(?:[?#]|$)/.test(location.href) || location.pathname.match(/^\/things\/([A-Za-z0-9]+)/)?.[1] !== new URL(expected).pathname.match(/^\/things\/([A-Za-z0-9]+)/)?.[1])) throw new Error("Active editor changed");
   const d = circuit_editor.data, root = circuit_editor.root;
   let removed = 0;
   root.rec();
@@ -201,7 +204,9 @@ export function pageClear(): number {
 }
 
 /** Writes the Arduino sketch. Runs as its own recorded edit, separate from the build. */
-export function pageSetCode(code: string): boolean {
+export function pageSetCode(input: string | { code: string; expected?: string }): boolean {
+  const { code, expected } = typeof input === "string" ? { code: input, expected: undefined } : input;
+  if (expected && (!/^https:\/\/(?:www\.)?tinkercad\.com\/things\/[A-Za-z0-9]+(?:-[^/?#]+)?\/editel(?:[?#]|$)/.test(location.href) || location.pathname.match(/^\/things\/([A-Za-z0-9]+)/)?.[1] !== new URL(expected).pathname.match(/^\/things\/([A-Za-z0-9]+)/)?.[1])) throw new Error("Active editor changed");
   const d = circuit_editor.data, root = circuit_editor.root;
   const uno = [...d.devices.values()].find((x: any) => x.name2terminal.get("D13"));
   if (!uno) throw new Error("this circuit has no Arduino");
@@ -352,9 +357,9 @@ export function pageSerialText(): string {
 }
 
 /** Edits not yet acknowledged by Tinkercad's server (0 = everything is saved). */
-export function pagePendingSaves(): number {
+export function pagePendingSaves(requireTracker = false): number {
   const doc = circuit_editor?.root?.shareJsDoc;
-  return doc && typeof doc.numberPending === "function" ? Number(doc.numberPending()) : 0;
+  return doc && typeof doc.numberPending === "function" ? Number(doc.numberPending()) : requireTracker ? -1 : 0;
 }
 
 export function pageEditorReady(): boolean {

@@ -13,8 +13,8 @@ const PartSchema = z.object({
   at: z.string().optional(),
   pin: z.string().optional(),
   angle: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
-  props: z.record(z.union([z.string(), z.number()])).optional(),
-  raw: z.record(z.tuple([z.union([z.string(), z.number()]), z.string().optional()])).optional(),
+  props: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  raw: z.record(z.string(), z.tuple([z.union([z.string(), z.number()]), z.string().optional()])).optional(),
   free: z.object({ x: z.number(), y: z.number() }).optional(),
 });
 
@@ -141,7 +141,7 @@ export function planCircuit(input: unknown): BuildPlan {
     }
     const part = refs.get(ref);
     if (!part) throw new SpecError(`wire end "${end}": no part with ref "${ref}"`);
-    if (!(pin in part.pins)) throw new SpecError(`wire end "${end}": ${part.id} has no pin "${pin}" (pins: ${Object.keys(part.pins).join(", ")})`);
+    if (!Object.hasOwn(part.pins, pin)) throw new SpecError(`wire end "${end}": ${part.id} has no pin "${pin}" (pins: ${Object.keys(part.pins).join(", ")})`);
   };
 
   const wires: PlannedWire[] = spec.wires.map((w) => {

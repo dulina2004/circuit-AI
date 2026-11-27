@@ -31,3 +31,6 @@ The Send button does not add a newline. See [Serial input](simulation.md#serial-
 
 **Something used to work and now fails everywhere.**
 Tinkercad probably changed. Run `npm run smoke`; the first failing check tells you which part of [How it works](how-it-works.md) moved. Please open an issue with the output.
+## CircuitAI reports a save acknowledgement timeout
+
+Open the editor URL recorded by the job to check the cloud copy. CircuitAI checks a separate editor tab when the save tracker times out. If that copy differs from the build or cannot be read, the job keeps the project link and leaves the working editor tab open. Check the design in Tinkercad before retrying. A retry starts a new project.
