@@ -1,5 +1,5 @@
 # CircuitAI
-
+![alt text](ss.jpeg)
 Build editable Arduino circuits in Autodesk Tinkercad® from a plain-language prompt. CircuitAI runs locally and uses Gemini to generate and check the wiring and sketch before building the circuit in your signed-in Chrome session.
 
 [Quick start](#quick-start) · [Example prompts](#example-prompts) · [Codex and Claude Code](#codex-and-claude-code) · [Troubleshooting](#troubleshooting) · [Credits and licensing](#credits-and-licensing)
